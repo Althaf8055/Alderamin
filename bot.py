@@ -4,6 +4,7 @@ import os
 import sqlite3
 import time
 from datetime import datetime, timedelta, timezone
+import httpx
 from telegram import Update
 from telegram.ext import ApplicationBuilder, MessageHandler, CommandHandler, ContextTypes, filters
 
@@ -556,6 +557,26 @@ async def auto_delete_warning(context, chat_id, message_id):
     except Exception as e:
         print(f"Error auto-deleting warning: {e}")
 
+async def keep_aldebaran_awake(url: str) -> None:
+    """Request Aldebaran's health check so Render doesn't spin it down."""
+    async with httpx.AsyncClient(timeout=90) as client:
+        while True:
+            try:
+                r = await client.get(url)
+                print(f"🏓 Pinged Aldebaran: {r.status_code}")
+            except Exception as e:
+                print(f"⚠️ Ping failed: {type(e).__name__}")
+            await asyncio.sleep(600)  # 10 minutes
+
+async def post_init(app) -> None:
+    """Start the keep-alive task once the event loop is running."""
+    url = os.getenv("ALDEBARAN_URL")
+    if url:
+        # Keep a reference so the task isn't garbage-collected
+        app.bot_data["keepalive"] = asyncio.create_task(keep_aldebaran_awake(url))
+    else:
+        print("⚠️ ALDEBARAN_URL not set, keep-alive disabled")
+
 def main() -> None:
     """Run bot with retry logic."""
     if not BOT_TOKEN:
@@ -582,6 +603,7 @@ def main() -> None:
     app = ApplicationBuilder() \
         .token(BOT_TOKEN) \
         .request(request) \
+        .post_init(post_init) \
         .build()
     
     app.add_handler(CommandHandler("start", start_command))
