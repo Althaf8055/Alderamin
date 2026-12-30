@@ -21,7 +21,7 @@ if GROUP_IDS_STR:
 
 # Daily limit configuration
 DB_PATH = os.getenv("DB_PATH", "requests.db")
-MAX_REQUESTS_PER_DAY = 2
+MAX_REQUESTS_PER_DAY = 3
 IST = timezone(timedelta(hours=5, minutes=30))
 
 # Compiled regex patterns
